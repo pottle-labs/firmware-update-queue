@@ -14,7 +14,12 @@ from .entity import QueueEntity
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities
 ) -> None:
-    async_add_entities([QueueSensor(entry.runtime_data, entry, "queue")])
+    async_add_entities(
+        [
+            QueueSensor(entry.runtime_data, entry, "queue"),
+            QueueProgressSensor(entry.runtime_data, entry, "progress"),
+        ]
+    )
 
 
 class QueueSensor(QueueEntity, SensorEntity):
@@ -38,8 +43,34 @@ class QueueSensor(QueueEntity, SensorEntity):
             "current_name": manager.name_of(manager.current)
             if manager.current
             else None,
+            "progress": manager.progress,
+            "remaining": manager.remaining_text,
             "start_at": manager.start_at.isoformat() if manager.start_at else None,
             "queue": list(manager.queue),
             "queue_names": [manager.name_of(e) for e in manager.queue],
             "history": manager.history[:20],
+        }
+
+
+class QueueProgressSensor(QueueEntity, SensorEntity):
+    """Percent done of the update that is installing, with time left."""
+
+    _attr_name = "Progress"
+    _attr_icon = "mdi:progress-download"
+    _attr_native_unit_of_measurement = "%"
+
+    @property
+    def native_value(self) -> int | None:
+        return self._manager.progress
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        manager = self._manager
+        return {
+            "current": manager.current,
+            "current_name": manager.name_of(manager.current)
+            if manager.current
+            else None,
+            "remaining": manager.remaining_text,
+            "remaining_seconds": manager.remaining,
         }

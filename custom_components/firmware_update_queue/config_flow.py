@@ -161,6 +161,7 @@ class FirmwareUpdateQueueOptionsFlow(OptionsFlow):
                                 value=entity_id, label=manager.name_of(entity_id)
                             )
                             for entity_id in manager.queue
+                            if entity_id != manager.current
                         ],
                         multiple=True,
                         mode=SelectSelectorMode.LIST,

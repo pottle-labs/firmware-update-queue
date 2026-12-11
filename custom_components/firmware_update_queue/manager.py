@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime
 import logging
+import math
 import time
 from typing import Any
 
@@ -79,6 +80,10 @@ class QueueManager:
         self.status: str = STATUS_IDLE
         self._listeners: list[Callable[[], None]] = []
         self._wake = asyncio.Event()
+        # live progress of the update that is installing
+        self.progress: int | None = None
+        self.remaining: int | None = None  # estimated seconds left
+        self._samples: list[tuple[float, float]] = []
 
     # ------------------------------------------------------------ storage
     async def async_load(self) -> None:
@@ -248,16 +253,19 @@ class QueueManager:
     @callback
     def remove(self, entity_ids: list[str]) -> int:
         before = len(self.queue)
-        self.queue = [e for e in self.queue if e not in entity_ids]
+        # the update that is installing can't be stopped, so it stays listed
+        self.queue = [
+            e for e in self.queue if e not in entity_ids or e == self.current
+        ]
         self._changed()
         return before - len(self.queue)
 
     @callback
     def clear(self) -> int:
-        count = len(self.queue)
-        self.queue = []
+        before = len(self.queue)
+        self.queue = [e for e in self.queue if e == self.current]
         self._changed()
-        return count
+        return before - len(self.queue)
 
     @callback
     def set_start(self, start_at: datetime | str | None, resume: bool = False) -> None:
@@ -279,9 +287,70 @@ class QueueManager:
             self.status = status
             self._changed(wake=False)
 
-    async def _wait(self, predicate: Callable[[], bool], timeout: float) -> bool:
+    @property
+    def remaining_text(self) -> str | None:
+        """Human text for the time left on the current update."""
+        if self.current is None:
+            return None
+        if self.progress is None:
+            return "in progress"
+        if self.remaining is None:
+            return "estimating time left"
+        if self.remaining < 60:
+            return "less than a minute left"
+        return f"about {math.ceil(self.remaining / 60)} min left"
+
+    @callback
+    def _reset_progress(self) -> None:
+        self.progress = None
+        self.remaining = None
+        self._samples = []
+
+    @callback
+    def _sample(self, entity_id: str) -> None:
+        """Record progress and estimate time left from the recent speed."""
+        state = self.hass.states.get(entity_id)
+        pct: Any = None
+        if state is not None:
+            pct = state.attributes.get("update_percentage")
+            if pct is None:
+                legacy = state.attributes.get("in_progress")
+                if not isinstance(legacy, bool) and isinstance(legacy, (int, float)):
+                    pct = legacy
+        try:
+            pct = None if pct is None else float(pct)
+        except (TypeError, ValueError):
+            pct = None
+        before = (self.progress, self.remaining_text)
+        if pct is None:
+            self.progress = None
+            self.remaining = None
+        else:
+            now = time.monotonic()
+            if self._samples and pct < self._samples[-1][1]:
+                self._samples = []  # progress went backwards: start over
+            self._samples.append((now, pct))
+            # speed over the last 5 minutes
+            self._samples = [s for s in self._samples if now - s[0] <= 300]
+            first_t, first_p = self._samples[0]
+            self.progress = int(pct)
+            if now - first_t >= 30 and pct > first_p:
+                rate = (pct - first_p) / (now - first_t)
+                self.remaining = int((100 - pct) / rate)
+        if (self.progress, self.remaining_text) != before:
+            for listener in list(self._listeners):
+                listener()
+
+    async def _wait(
+        self,
+        predicate: Callable[[], bool],
+        timeout: float,
+        tick: Callable[[], None] | None = None,
+    ) -> bool:
         end = time.monotonic() + timeout
         while time.monotonic() < end:
+            if tick is not None:
+                tick()
             if predicate():
                 return True
             await asyncio.sleep(POLL_INTERVAL)
@@ -323,6 +392,7 @@ class QueueManager:
             entity_id = self.queue[0]
             name = self.name_of(entity_id)
             self.current = entity_id
+            self._reset_progress()
             self.status = STATUS_UPDATING
             self._changed(wake=False)
 
@@ -330,6 +400,7 @@ class QueueManager:
                 result, success = await self._process(entity_id)
             except asyncio.CancelledError:
                 self.current = None
+                self._reset_progress()
                 raise
             except Exception as err:  # noqa: BLE001 - never let the runner die
                 _LOGGER.exception("Unexpected error updating %s", entity_id)
@@ -337,6 +408,7 @@ class QueueManager:
 
             _LOGGER.info("%s (%s): %s", name, entity_id, result)
             self.current = None
+            self._reset_progress()
             if entity_id in self.queue:
                 self.queue.remove(entity_id)
             self.history.insert(
@@ -407,7 +479,9 @@ class QueueManager:
                 return f"Failed: {err}", False
             await self._wait(lambda: busy() or is_off(), START_TIMEOUT)
 
-        if not await self._wait(lambda: not busy(), timeout):
+        if not await self._wait(
+            lambda: not busy(), timeout, tick=lambda: self._sample(entity_id)
+        ):
             return f"Failed: timed out after {minutes} min", False
 
         if await self._wait(is_off, SETTLE_TIMEOUT):
