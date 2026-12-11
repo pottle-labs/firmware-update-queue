@@ -105,7 +105,7 @@ cards:
         {% set p = 'sensor.firmware_update_queue_progress' %}
         {% set current = state_attr(s, 'current') %}
         {% set waiting = (state_attr(s, 'queue') or []) | reject('eq', current) | list %}
-        {% set none = {'action': 'none'} %}
+        {% set noop = {'action': 'none'} %}
         [{% if current %}
         {{ {'entity': s, 'type': 'custom:bubble-card', 'card_type': 'separator',
             'name': 'Updating now', 'icon': 'mdi:progress-download'} }},
@@ -119,10 +119,10 @@ cards:
           'show_state': states(p) not in ['unknown', 'unavailable'],
           'show_attribute': true,
           'attribute': 'remaining',
-          'tap_action': none,
-          'double_tap_action': none,
-          'hold_action': none,
-          'button_action': {'tap_action': none, 'double_tap_action': none, 'hold_action': none},
+          'tap_action': noop,
+          'double_tap_action': noop,
+          'hold_action': noop,
+          'button_action': {'tap_action': noop, 'double_tap_action': noop, 'hold_action': none},
           'styles': ".bubble-button-card-container { outline: 2px solid var(--primary-color); } .bubble-button-background { opacity: 1 !important; background: linear-gradient(to right, rgba(var(--rgb-primary-color), 0.45) ${parseFloat(hass.states['sensor.firmware_update_queue_progress'].state) || 0}%, transparent 0) !important; }"
         } }},
         {% endif %}

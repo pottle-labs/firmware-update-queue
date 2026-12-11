@@ -55,6 +55,7 @@ adds these entities, which work on any dashboard:
 | Entity | Purpose |
 | --- | --- |
 | `sensor.firmware_update_queue` | Number queued; attributes `status`, `queue`, `current`, `history` |
+| `sensor.firmware_update_queue_progress` | Percent done of the update that is installing; attribute `remaining` is the estimated time left |
 | `datetime.firmware_update_queue_start_time` | Start date and time. Setting it releases a held queue |
 | `button.firmware_update_queue_start_now` | Start immediately |
 | `button.firmware_update_queue_add_all_pending` | Queue every waiting update (held until started) |
