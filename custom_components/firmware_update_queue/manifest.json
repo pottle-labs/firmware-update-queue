@@ -1,0 +1,16 @@
+{
+  "domain": "firmware_update_queue",
+  "name": "Firmware Update Queue",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [
+    "persistent_notification"
+  ],
+  "documentation": "https://github.com/pottle-labs/firmware-update-queue",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/pottle-labs/firmware-update-queue/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.2.0"
+}

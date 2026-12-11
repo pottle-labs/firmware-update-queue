@@ -1,0 +1,115 @@
+# Dashboard pop-up for Firmware Update Queue.
+# Needs the bubble-card and auto-entities custom cards (HACS).
+# Tap an update to queue it, tap a queued one to remove it. Nothing starts
+# until you press "Start now" or set a start time.
+type: custom:bubble-card
+card_type: pop-up
+hash: '#updates'
+button_type: name
+name: Updates
+icon: mdi:update
+close_on_click: false
+close_by_clicking_outside: true
+sub_button:
+  main: []
+  bottom: []
+popup_style: home-assistant
+cards:
+  # ---- status line
+  - type: markdown
+    content: |-
+      {% set s = 'sensor.firmware_update_queue' %}
+      {% set status = state_attr(s, 'status') %}
+      {% set n = states(s) | int(0) %}
+      **{{ n }} queued**
+      {%- if status == 'updating' %} · updating {{ state_attr(s, 'current_name') }}
+      {%- elif status == 'paused' and n > 0 %} · waiting for Start now or a start time
+      {%- elif status == 'paused' %} · paused
+      {%- elif status == 'scheduled' %} · starts {{ as_timestamp(state_attr(s, 'start_at')) | timestamp_custom('%b %-d, %-I:%M %p') }}
+      {%- endif %}
+
+  # ---- controls
+  - type: entities
+    entities:
+      - entity: button.firmware_update_queue_add_all_pending
+        name: Queue all pending
+      - entity: datetime.firmware_update_queue_start_time
+        name: Start at
+      - entity: button.firmware_update_queue_start_now
+        name: Start now
+      - entity: switch.firmware_update_queue_paused
+        name: Paused
+      - entity: button.firmware_update_queue_clear
+        name: Clear queue
+
+  # ---- queued items (tap to remove)
+  - type: custom:auto-entities
+    show_empty: false
+    card_param: cards
+    card:
+      type: grid
+      square: false
+      columns: 1
+      title: Queued (tap to remove)
+    filter:
+      template: |-
+        {% set s = 'sensor.firmware_update_queue' %}
+        {% set current = state_attr(s, 'current') %}
+        [{% for e in state_attr(s, 'queue') or [] %}
+        {{ {
+          'entity': e,
+          'type': 'custom:bubble-card',
+          'card_type': 'button',
+          'button_type': 'state',
+          'icon': 'mdi:progress-download' if e == current else 'mdi:playlist-check',
+          'show_state': false,
+          'show_attribute': true,
+          'attribute': 'latest_version',
+          'tap_action': {
+            'action': 'perform-action',
+            'perform_action': 'firmware_update_queue.toggle',
+            'data': {'entity_id': e}
+          }
+        } }},
+        {% endfor %}]
+
+  # ---- pending updates that are not queued (tap to queue)
+  - type: custom:auto-entities
+    show_empty: false
+    card_param: cards
+    card:
+      type: grid
+      square: false
+      columns: 1
+      title: Available (tap to queue)
+    filter:
+      template: |-
+        {% set q = state_attr('sensor.firmware_update_queue', 'queue') or [] %}
+        {% set last = ['update.home_assistant_supervisor_update',
+                       'update.home_assistant_core_update',
+                       'update.home_assistant_operating_system_update'] %}
+        {% set pending = states.update | selectattr('state', 'eq', 'on')
+                         | rejectattr('entity_id', 'in', q)
+                         | sort(attribute='name') | list %}
+        {% set ordered = (pending | rejectattr('entity_id', 'in', last) | list)
+                         + (pending | selectattr('entity_id', 'in', last) | list) %}
+        [{% for u in ordered %}
+        {{ {
+          'entity': u.entity_id,
+          'type': 'custom:bubble-card',
+          'card_type': 'button',
+          'button_type': 'state',
+          'show_last_changed': true,
+          'modules': ['get_state_attribute'],
+          'get_state_attribute': [
+            {'entity': u.entity_id, 'attribute': 'in_progress'},
+            {'entity': u.entity_id, 'attribute': 'installed_version'},
+            {'entity': u.entity_id, 'attribute': 'latest_version'}
+          ],
+          'tap_action': {
+            'action': 'perform-action',
+            'perform_action': 'firmware_update_queue.toggle',
+            'data': {'entity_id': u.entity_id, 'hold': true}
+          }
+        } }},
+        {% endfor %}]

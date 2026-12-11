@@ -1,0 +1,78 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Firmware Update Queue",
+        "description": "Installs device firmware updates one at a time, optionally at a scheduled time, and carries on after a restart. After setup, press Configure to queue updates."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already set up. Press Configure on the existing entry."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Firmware update queue",
+        "description": "Now: {status}",
+        "menu_options": {
+          "add": "Add pending updates to the queue",
+          "remove": "Remove items from the queue",
+          "schedule": "Change the start time",
+          "pause": "Pause the queue",
+          "resume": "Resume the queue",
+          "settings": "Settings"
+        }
+      },
+      "add": {
+        "title": "Add pending updates",
+        "description": "{count} update(s) are waiting and not yet queued. They install one at a time, in the order listed.",
+        "data": {
+          "updates": "Updates to install",
+          "select_all": "Queue all of them",
+          "start_at": "Start at"
+        },
+        "data_description": {
+          "start_at": "Leave empty to keep the current schedule, or to start right away if there is none."
+        }
+      },
+      "remove": {
+        "title": "Remove from queue",
+        "description": "An update that is already installing cannot be stopped.",
+        "data": {
+          "items": "Items to remove",
+          "clear_all": "Remove everything"
+        }
+      },
+      "schedule": {
+        "title": "Start time",
+        "data": {
+          "start_at": "Start at",
+          "start_now": "Start as soon as possible instead"
+        }
+      },
+      "settings": {
+        "title": "Settings",
+        "data": {
+          "timeout_minutes": "Give up on one device after",
+          "delay_seconds": "Pause between devices",
+          "firmware_only": "Device firmware only"
+        },
+        "data_description": {
+          "firmware_only": "Hide Home Assistant, add-on and HACS updates from the list. Home Assistant Supervisor, Core and Operating System updates always run last."
+        }
+      }
+    },
+    "error": {
+      "nothing_selected": "Pick at least one update, or turn on \"Queue all of them\"."
+    },
+    "abort": {
+      "no_pending": "No updates are waiting right now (or they are all queued already). If you expected some, check \"Device firmware only\" in Settings.",
+      "queued": "Added {count} update(s). Now: {status}.",
+      "removed": "Removed {count} item(s). Now: {status}.",
+      "scheduled": "Start time saved. Now: {status}.",
+      "paused": "Paused. An update that is already installing will finish, then the queue waits.",
+      "resumed": "Resumed. Now: {status}."
+    }
+  }
+}

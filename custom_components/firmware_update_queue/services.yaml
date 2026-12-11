@@ -1,0 +1,79 @@
+add:
+  name: Add to queue
+  description: Add update entities to the firmware update queue.
+  fields:
+    entity_id:
+      name: Updates
+      description: Update entities to queue.
+      selector:
+        entity:
+          domain: update
+          multiple: true
+    all_pending:
+      name: All pending
+      description: Also queue every update that is currently waiting.
+      default: false
+      selector:
+        boolean:
+    start_at:
+      name: Start at
+      description: When the queue should start. Leave empty to keep the current schedule, or start right away if there is none.
+      selector:
+        datetime:
+    hold:
+      name: Hold
+      description: If the queue was empty and has no start time, hold it until Start now is pressed or a start time is set.
+      default: false
+      selector:
+        boolean:
+remove:
+  name: Remove from queue
+  description: Remove update entities from the queue.
+  fields:
+    entity_id:
+      name: Updates
+      description: Update entities to remove.
+      required: true
+      selector:
+        entity:
+          domain: update
+          multiple: true
+clear:
+  name: Clear queue
+  description: Remove everything from the queue.
+schedule:
+  name: Set start time
+  description: Set when the queue starts. Leave empty to start as soon as possible.
+  fields:
+    start_at:
+      name: Start at
+      description: Date and time to start.
+      selector:
+        datetime:
+pause:
+  name: Pause queue
+  description: Stop after the update that is currently installing.
+resume:
+  name: Resume queue
+  description: Continue a paused queue.
+toggle:
+  name: Toggle in queue
+  description: Queue the update if it is not queued, remove it if it is. Made for dashboard tap actions.
+  fields:
+    entity_id:
+      name: Updates
+      description: Update entities to toggle.
+      required: true
+      selector:
+        entity:
+          domain: update
+          multiple: true
+    hold:
+      name: Hold
+      description: If the queue was empty and has no start time, hold it until Start now is pressed or a start time is set.
+      default: false
+      selector:
+        boolean:
+start_now:
+  name: Start now
+  description: Ignore any start time or hold and start the queue.
