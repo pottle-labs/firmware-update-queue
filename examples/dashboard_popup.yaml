@@ -106,6 +106,13 @@ cards:
         {% set current = state_attr(s, 'current') %}
         {% set waiting = (state_attr(s, 'queue') or []) | reject('eq', current) | list %}
         {% set noop = {'action': 'none'} %}
+        {% macro ver(e, attr) -%}
+        {%- set v = state_attr(e, attr) | string -%}
+        {%- if v is match('^[0-9]{6,10}$') and (device_attr(e, 'manufacturer') or '') | lower == 'inovelli' -%}
+        {%- set n = v | int -%}
+        {{ (n // 256) % 256 }}.{{ '%02d' % (n % 256) }}
+        {%- else -%}{{ v }}{%- endif -%}
+        {%- endmacro %}
         [{% if current %}
         {{ {'entity': s, 'type': 'custom:bubble-card', 'card_type': 'separator',
             'name': 'Updating now', 'icon': 'mdi:progress-download'} }},
@@ -114,7 +121,7 @@ cards:
           'type': 'custom:bubble-card',
           'card_type': 'button',
           'button_type': 'state',
-          'name': state_attr(s, 'current_name'),
+          'name': state_attr(s, 'current_name') ~ ' · ' ~ ver(current, 'latest_version'),
           'icon': 'mdi:progress-download',
           'show_state': states(p) not in ['unknown', 'unavailable'],
           'show_attribute': true,
@@ -140,9 +147,8 @@ cards:
           'card_type': 'button',
           'button_type': 'state',
           'icon': 'mdi:numeric-' ~ loop.index ~ '-circle-outline' if loop.index < 10 else 'mdi:playlist-check',
+          'name': state_attr(e, 'friendly_name') ~ ' · ' ~ ver(e, 'latest_version'),
           'show_state': false,
-          'show_attribute': true,
-          'attribute': 'latest_version',
           'tap_action': tap,
           'button_action': {'tap_action': tap}
         } }},
@@ -168,6 +174,13 @@ cards:
                          | sort(attribute='name') | list %}
         {% set ordered = (pending | rejectattr('entity_id', 'in', last) | list)
                          + (pending | selectattr('entity_id', 'in', last) | list) %}
+        {% macro ver(e, attr) -%}
+        {%- set v = state_attr(e, attr) | string -%}
+        {%- if v is match('^[0-9]{6,10}$') and (device_attr(e, 'manufacturer') or '') | lower == 'inovelli' -%}
+        {%- set n = v | int -%}
+        {{ (n // 256) % 256 }}.{{ '%02d' % (n % 256) }}
+        {%- else -%}{{ v }}{%- endif -%}
+        {%- endmacro %}
         [{% if ordered %}
         {{ {'entity': s, 'type': 'custom:bubble-card', 'card_type': 'separator',
             'name': 'Available · tap to queue', 'icon': 'mdi:update'} }},
@@ -184,13 +197,9 @@ cards:
           'type': 'custom:bubble-card',
           'card_type': 'button',
           'button_type': 'state',
+          'name': u.name ~ ' · ' ~ ver(u.entity_id, 'installed_version') ~ ' → ' ~ ver(u.entity_id, 'latest_version'),
+          'show_state': false,
           'show_last_changed': true,
-          'modules': ['get_state_attribute'],
-          'get_state_attribute': [
-            {'entity': u.entity_id, 'attribute': 'in_progress'},
-            {'entity': u.entity_id, 'attribute': 'installed_version'},
-            {'entity': u.entity_id, 'attribute': 'latest_version'}
-          ],
           'tap_action': tap,
           'button_action': {'tap_action': tap}
         } }},

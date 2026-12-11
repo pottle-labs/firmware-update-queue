@@ -65,6 +65,25 @@ def _in_progress(state: State | None) -> bool:
     return isinstance(value, (int, float))
 
 
+def decode_version(value: Any, manufacturer: str | None = None) -> str:
+    """Make a Zigbee firmware number readable.
+
+    Zigbee2MQTT reports firmware as one big number (16909063, which is
+    0x01020307). Inovelli uses the last two bytes as the version (3.07).
+    Other makers number their firmware differently (some use dates), so
+    only Inovelli values are converted; everything else is returned as is.
+    """
+    text = "?" if value in (None, "") else str(value)
+    if not manufacturer or manufacturer.lower() != "inovelli":
+        return text
+    if not text.isdigit() or len(text) < 6:
+        return text
+    number = int(text)
+    if number > 0xFFFFFFFF:
+        return text
+    return f"{(number >> 8) & 0xFF}.{number & 0xFF:02d}"
+
+
 class QueueManager:
     """Holds the queue and runs it."""
 
@@ -139,6 +158,22 @@ class QueueManager:
             return SYSTEM_TITLES.get(str(state.attributes.get("title")), 0)
         return 0
 
+    def manufacturer_of(self, entity_id: str) -> str | None:
+        try:
+            from homeassistant.helpers import device_registry as dr
+            from homeassistant.helpers import entity_registry as er
+
+            entity = er.async_get(self.hass).async_get(entity_id)
+            if entity is None or entity.device_id is None:
+                return None
+            device = dr.async_get(self.hass).async_get(entity.device_id)
+            return device.manufacturer if device else None
+        except Exception:  # noqa: BLE001 - cosmetic only
+            return None
+
+    def version_text(self, entity_id: str, value: Any) -> str:
+        return decode_version(value, self.manufacturer_of(entity_id))
+
     @callback
     def pending_updates(self) -> list[dict[str, str]]:
         """Update entities that have an update waiting and are not queued."""
@@ -159,8 +194,10 @@ class QueueManager:
             if firmware_only and attrs.get("device_class") != "firmware":
                 continue
             name = str(attrs.get("friendly_name") or state.entity_id)
-            installed = attrs.get("installed_version") or "?"
-            latest = attrs.get("latest_version") or "?"
+            installed = self.version_text(
+                state.entity_id, attrs.get("installed_version")
+            )
+            latest = self.version_text(state.entity_id, attrs.get("latest_version"))
             found.append(
                 {
                     "entity_id": state.entity_id,
@@ -487,7 +524,9 @@ class QueueManager:
         if await self._wait(is_off, SETTLE_TIMEOUT):
             current = state()
             version = current.attributes.get("installed_version") if current else None
-            return (f"Updated to {version}" if version else "Updated"), True
+            if version:
+                return f"Updated to {self.version_text(entity_id, version)}", True
+            return "Updated", True
 
         current = state()
         if current is not None and current.state == STATE_ON:
