@@ -20,8 +20,8 @@ that can be installed.
 - **Restart safe.** The queue is stored on disk. After a restart it
   continues with what is left. If a device was mid-update, it waits for
   that update instead of starting it again.
-- **Results.** A notification when the queue is done, and a sensor
-  (`sensor.firmware_update_queue`) with status, queue and history.
+- **Results.** A sensor (`sensor.firmware_update_queue`) with status, queue
+  and history.
 
 ## Install with HACS
 

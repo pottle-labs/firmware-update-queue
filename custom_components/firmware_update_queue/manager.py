@@ -10,7 +10,6 @@ import math
 import time
 from typing import Any
 
-from homeassistant.components import persistent_notification
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import (
     ATTR_ENTITY_ID,
@@ -462,7 +461,6 @@ class QueueManager:
 
             if not self.queue:
                 self.start_at = None
-                self._notify_finished()
             self._changed(wake=False)
 
             if self.queue:
@@ -532,18 +530,3 @@ class QueueManager:
         if current is not None and current.state == STATE_ON:
             return "Failed: update still pending afterwards", False
         return "Failed: device did not come back", False
-
-    @callback
-    def _notify_finished(self) -> None:
-        recent = self.history[:10]
-        lines = [
-            f"- {'✅' if item['success'] else '❌'} {item['name']}: {item['result']}"
-            for item in recent
-        ]
-        persistent_notification.async_create(
-            self.hass,
-            "The firmware update queue is empty. Most recent results:\n\n"
-            + "\n".join(lines),
-            title="Firmware update queue finished",
-            notification_id="firmware_update_queue",
-        )
